@@ -80,8 +80,12 @@ int main(int argc, char **argv)
    param.time_lt = atof(argv[4]);
    param.print   = atoi(argv[5]);
 
+   // NEW: online mean/variance accumulators (Welford)
+   vector<long double> mean(S.size(), 0.0L);
+   vector<long double> M2  (S.size(), 0.0L);
+   unsigned long long n_samp = 0;
+
    // for each trial
-   vector<unsigned> A(S.size()); 
    for (unsigned n = 0; n < trials; n++) {
       
       if (param.print & PRINT_TRIALS) {
@@ -104,8 +108,14 @@ int main(int argc, char **argv)
       event_ct += stats.event_ct;
       time     += stats.time;
             
-      for (unsigned i = 0; i < A.size(); i++) {
-         A[i] += I[i];
+      // NEW: update mean and variance using final state I
+      n_samp++;
+      for (unsigned i = 0; i < I.size(); i++) {
+         long double x = (long double)I[i];
+         long double delta = x - mean[i];
+         mean[i] += delta / (long double)n_samp;
+         long double delta2 = x - mean[i];
+         M2[i] += delta * delta2;
       }
             
       if (param.print & PRINT_TRIALS) {
@@ -158,11 +168,21 @@ int main(int argc, char **argv)
    // ------------------------------------------------------------------------------------------
       
    cout << endl << "simulation stats:" << endl;
-   cout << "avg ";
-   cout << "[";
-   for (unsigned i = 0; i < A.size(); i++) {
-      cout << A[i]/(double)trials;
-      if (i < A.size() - 1) cout << ", ";
+
+   // avg (mean)
+   cout << "avg [";
+   for (unsigned i = 0; i < mean.size(); i++) {
+      cout << (double)mean[i];
+      if (i < mean.size() - 1) cout << ", ";
+   }
+   cout << "]" << endl;
+
+   // NEW: sample variance (unbiased) = M2/(n-1)
+   cout << "var [";
+   for (unsigned i = 0; i < M2.size(); i++) {
+      long double var = (trials > 1) ? (M2[i] / (long double)(trials - 1)) : 0.0L;
+      cout << (double)var;
+      if (i < M2.size() - 1) cout << ", ";
    }
    cout << "]" << endl;
    for (unsigned i = 0; i < T.size(); i++) {
